@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D Kapak Stüdyosu — YDS (WebGL)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js"}}
+</script>
+<style>
+body{margin:0;background:var(--bg);color:var(--fg);font-size:14px}
+.top{display:flex;align-items:center;gap:16px;padding:14px clamp(16px,4vw,40px);border-bottom:1px solid var(--border);position:sticky;top:0;background:color-mix(in oklch,var(--bg) 88%,transparent);backdrop-filter:blur(8px);z-index:10}
+.brand{font-family:var(--fd);font-weight:800;font-size:17px;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+.brand .dot{width:9px;height:9px;border-radius:3px;background:var(--blue)}
+.brand .tag{font-family:var(--fb);font-weight:600;font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:1px 6px}
+.top .sp{flex:1}
+.upbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:999px;padding:9px 16px;font-weight:600;font-size:13px;cursor:pointer}
+.upbtn.ghost{background:var(--surface);color:var(--fg);border-color:var(--border)}
+.wrap{display:grid;grid-template-columns:minmax(360px,1.15fr) minmax(320px,0.85fr);gap:clamp(18px,3vw,40px);max-width:1560px;margin:0 auto;padding:clamp(18px,3vh,32px) clamp(16px,4vw,40px) 80px;align-items:stretch}
+.leftcol{display:flex;flex-direction:column;gap:clamp(18px,3vw,40px);min-width:0}
+@media(max-width:980px){.wrap{grid-template-columns:1fr}.viewer{position:static}}
+details.collapse{border:1px solid var(--border);border-radius:10px;background:var(--surface);padding:2px 12px}
+details.collapse>summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);padding:9px 0;list-style:none;user-select:none}
+details.collapse>summary::-webkit-details-marker{display:none}
+details.collapse>summary::before{content:'▸ ';color:var(--blue)}
+details.collapse[open]>summary::before{content:'▾ '}
+details.collapse .ctrl{margin:6px 0 12px}
+.panel h3{font-family:var(--fd);font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;display:flex;align-items:center;gap:8px}
+.selstage{position:relative;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#0e0b07;user-select:none;touch-action:none}
+.selstage img{width:100%;display:block;pointer-events:none}
+.rgn{position:absolute;border:2px solid;box-sizing:border-box;cursor:move;border-radius:2px}
+.rgn .lbl{position:absolute;top:-22px;left:0;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#fff;padding:1px 6px;border-radius:4px;white-space:nowrap}
+.rgn .h{position:absolute;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid currentColor;right:-7px;bottom:-7px;cursor:nwse-resize}
+.rgn.front{border-color:#2348FF}.rgn.front .lbl{background:#2348FF}.rgn.front .h{color:#2348FF}
+.rgn.spine{border-color:#FFB100}.rgn.spine .lbl{background:#b97e00}.rgn.spine .h{color:#b97e00}
+.rgn.back{border-color:#7a8699}.rgn.back .lbl{background:#5b6577}.rgn.back .h{color:#5b6577}
+.rgn.off{display:none}
+.rgn .del{position:absolute;top:-9px;right:-9px;width:18px;height:18px;border-radius:50%;background:#e2392f;color:#fff;font-size:13px;line-height:17px;text-align:center;cursor:pointer;font-weight:700;display:none}
+.rgn:hover .del{display:block}
+.rtools{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
+.rtools button{border:1px dashed var(--border);background:var(--surface);border-radius:8px;padding:5px 12px;font-size:12px;font-weight:600;cursor:pointer}
+.chip:disabled{opacity:.4;pointer-events:none}
+.hint{font-size:12px;color:var(--muted);margin-top:10px;line-height:1.5}
+.viewer{position:sticky;top:80px}
+.stage{height:clamp(380px,52vh,560px);border:1px solid var(--border);border-radius:16px;overflow:hidden;cursor:grab;touch-action:none;background:radial-gradient(120% 90% at 50% 16%, color-mix(in oklch,var(--blue) 7%,transparent), transparent 60%)}
+.stage:active{cursor:grabbing}
+.stage.tp{background:repeating-conic-gradient(#e9e9ee 0% 25%, #fafafb 0% 50%) 0 0/20px 20px}
+:root[data-theme="dark"] .stage.tp{background:repeating-conic-gradient(#2a2a30 0% 25%, #1d1d22 0% 50%) 0 0/20px 20px}
+.stage canvas{display:block;width:100%;height:100%}
+.tpToggle{display:flex;gap:8px;align-items:center;font-size:12.5px;font-weight:600;color:var(--muted);cursor:pointer}
+.ctrls{display:grid;gap:13px;margin-top:18px}
+.ctrl{display:grid;gap:6px}
+.ctrl label{font-size:12px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between}
+.ctrl label b{color:var(--fg);font-family:ui-monospace,Menlo,monospace}
+input[type=range]{width:100%;accent-color:var(--blue)}
+.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:2px}
+.chip{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:7px 13px;font-size:12.5px;font-weight:600;cursor:pointer}
+.chip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.cfg{margin-top:14px;font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--muted);background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 12px;white-space:pre-wrap;word-break:break-all}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand"><span class="dot"></span>3D Kapak Stüdyosu <span class="tag">WebGL</span></span>
+  <span class="sp"></span>
+  <label class="upbtn">Kapak yükle (PDF/görsel)<input id="file" type="file" accept="application/pdf,image/*" hidden></label>
+  <button class="upbtn ghost" id="autoBtn">Otomatik böl</button>
+</header>
+
+<main class="wrap">
+  <div class="leftcol">
+  <section class="panel">
+    <h3>1 · Bölgeleri seç <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)">— kutuları sürükle/boyutlandır</span></h3>
+    <div class="rtools" id="rtools"></div>
+    <div class="selstage" id="selstage">
+      <img id="spread" src="ornek-kapak-spread.png" alt="kapak spread" crossorigin="anonymous">
+      <div class="rgn front" data-k="front"><span class="lbl">ÖN KAPAK</span><span class="h"></span></div>
+      <div class="rgn spine" data-k="spine"><span class="lbl">SIRT</span><span class="del" data-del="spine">×</span><span class="h"></span></div>
+      <div class="rgn back" data-k="back"><span class="lbl">ARKA</span><span class="del" data-del="back">×</span><span class="h"></span></div>
+    </div>
+    <p class="hint"><b>Üst/alt magnet:</b> tüm bölgeler aynı yükseklik bandını paylaşır. <b>Sırt/Arka silinebilir</b> (×). Arka yoksa flip kapanır. <b>Sırt yoksa</b> zımba kıvrımı. WebGL: yüksek bölünmüş pürüzsüz yüzey.</p>
+  </section>
+
+  <section class="viewer panel">
+    <h3>2 · 3D önizleme <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)">— sürükle: döndür/eğ · wheel: zoom · 60fps WebGL</span></h3>
+    <div class="stage" id="stage"></div>
+  </section>
+  </div>
+
+  <section class="panel ctrlpanel">
+    <h3>3 · Ayarlar <span style="font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)">— parametreler</span></h3>
+    <div class="ctrls">
+      <details class="collapse">
+        <summary>Yönlendirme (fare: sürükle=döndür/eğ · Shift+sürükle=yatır)</summary>
+        <div class="ctrl"><label>Döndür (Y) <b id="vRy">-32°</b></label><input id="ry" type="range" min="-180" max="180" value="-32"></div>
+        <div class="ctrl"><label>Eğ (X) <b id="vRx">6°</b></label><input id="rx" type="range" min="-90" max="90" value="6"></div>
+        <div class="ctrl"><label>Yatır (Z · yana devir) <b id="vRz">0°</b></label><input id="rz" type="range" min="-180" max="180" value="0"></div>
+      </details>
+      <div class="ctrl"><label>Kalınlık çarpanı <b id="vTh">×1.0</b></label><input id="th" type="range" min="40" max="240" value="100"></div>
+      <div class="ctrl"><label>Kesim payı (bleed) <b id="vBl">2.0%</b></label><input id="bl" type="range" min="0" max="60" value="20"></div>
+      <div class="ctrl"><label>Kıvrım (bow) <b id="vCv">içbükey 30%</b></label><input id="cv" type="range" min="-100" max="100" value="-30"></div>
+      <div class="ctrl"><label>Köşe kıvrımı (curl) <b id="vCu">0%</b></label><input id="cu" type="range" min="0" max="100" value="0"></div>
+      <div class="ctrl"><label>Arka uzaklık (magnet) <b id="vBd">0%</b></label><input id="bd" type="range" min="0" max="100" value="0"></div>
+      <div class="ctrl"><label>Kapak taşması (squab) <b id="vSq">0%</b></label><input id="sq" type="range" min="0" max="100" value="0"></div>
+      <div class="ctrl"><label>Yakınlık (zoom) <b id="vZm">×1.0</b></label><input id="zm" type="range" min="40" max="260" value="100"></div>
+      <div class="ctrl"><label>Kapak hareket hızı <b id="vMv">×1.0</b></label><input id="mv" type="range" min="0" max="300" value="100"></div>
+      <div class="ctrl"><label>Işık şiddeti <b id="vLi">×1.05</b></label><input id="li" type="range" min="0" max="200" value="105"></div>
+      <div class="ctrl"><label>Işık yayılımı (geniş↔dar) <b id="vLs">1.15</b></label><input id="ls" type="range" min="20" max="300" value="115"></div>
+      <div class="ctrl"><label>Işık parlaklığı (mat↔parlak) <b id="vLg">0.14</b></label><input id="lg" type="range" min="0" max="100" value="14"></div>
+      <div class="ctrl"><label>Işık uzaklığı (yakın↔uzak) <b id="vLd">1.15</b></label><input id="ld" type="range" min="60" max="320" value="115"></div>
+      <div class="ctrl"><label>Işık konum X (sol↔sağ) <b id="vLx">0.30</b></label><input id="lx" type="range" min="-100" max="100" value="30"></div>
+      <div class="ctrl"><label>Işık konum Y (alt↔üst) <b id="vLy">0.42</b></label><input id="ly" type="range" min="-100" max="100" value="42"></div>
+      <div class="ctrl"><label>Işık rengi</label><span class="row"><input id="lc" type="color" value="#fff4e2"><button class="chip" id="lcW" type="button">Beyaz</button><button class="chip" id="lcY" type="button">Sarı</button><button class="chip" id="lcWarm" type="button">Sıcak</button></span></div>
+      <div class="ctrl"><label>İç boşluk (padding) <b id="vPd">0px</b></label><input id="pd" type="range" min="0" max="100" value="0"></div>
+      <div class="ctrl"><label>Dış boşluk (margin) <b id="vMg">0px</b></label><input id="mg" type="range" min="0" max="100" value="0"></div>
+      <label class="tpToggle"><input id="bgt" type="checkbox"> Saydam arka plan (parametre)</label>
+      <div class="row">
+        <button class="chip on" data-pose="cover">Ön poz</button>
+        <button class="chip" data-pose="flip">Arka (flip)</button>
+        <button class="chip" data-pose="flat">Düz</button>
+        <button class="chip" id="spinBtn">Döndür ▶</button>
+      </div>
+    </div>
+    <div class="cfg" id="cfg"></div>
+  </section>
+</main>
+
+<script type="module">
+import * as THREE from "three";
+import * as pdfjs from "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.min.mjs";
+pdfjs.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.0.379/build/pdf.worker.min.mjs";
+
+const $ = s => document.querySelector(s);
+const img = $('#spread'), selstage = $('#selstage'), stage = $('#stage');
+let SW = 1296, SH = 808;
+let band = { y:14, h:780 };
+let cols = { front:{x:678,w:600,on:true}, spine:{x:622,w:52,on:true}, back:{x:18,w:600,on:true} };
+const rect = k => ({ x:cols[k].x, y:band.y, w:cols[k].w, h:band.h });
+let pose='cover', spinning=false, ry=-32, rx=6, thMul=1.0, bleed=0.02, curve=-0.30, paperCurl=0, backDist=0, squab=0;
+let zoom=1, padding=0, margin=0, bgT=false, swaySpeed=1, rz=0;
+
+/* ---------- 1) BÖLGE SEÇİCİ (band-magnet + silinebilir) ---------- */
+img.addEventListener('load', () => { SW=img.naturalWidth; SH=img.naturalHeight; autoSplit(); syncTools(); drawRegions(); loadTex(img.src); });
+if (img.complete && img.naturalWidth){ SW=img.naturalWidth; SH=img.naturalHeight; }
+// Sırt otomatik tespiti: ön/arka kapak renkleri sırtta BİRDEN kesilir → iki keskin DİKEY renk-geçiş çizgisi. Kolon bazlı yatay gradyan enerjisiyle bu iki seam bulunur; aralarındaki bant = sırt genişliği
+function detectSpine(){
+  try{
+    const cw=460, ch=Math.max(80,Math.round(cw*SH/SW));
+    const c=document.createElement('canvas'); c.width=cw; c.height=ch;
+    const g=c.getContext('2d',{willReadFrequently:true}); g.drawImage(img,0,0,cw,ch);
+    const d=g.getImageData(0,0,cw,ch).data;
+    // SATIR-BAZLI OYLAMA (dikey çizgiyi TÜM HAT boyunca takip): her satırda o satırın en güçlü yerel kenar kolonları oy verir → SÜREKLİLİK ölçülür. Zayıf üst satırlar az/hiç oy verir, net alt satırlar taşır → ortalama-sulanması olmaz
+    const vote=new Float64Array(cw), rowE=new Float64Array(cw);
+    for(let y=0;y<ch;y++){
+      let rmax=0;
+      for(let x=1;x<cw;x++){ const i=(y*cw+x)*4,j=(y*cw+(x-1))*4; const e=Math.abs(d[i]-d[j])+Math.abs(d[i+1]-d[j+1])+Math.abs(d[i+2]-d[j+2]); rowE[x]=e; if(e>rmax)rmax=e; }
+      if(rmax<26) continue;                                  // düz/boş satır (üst boşluk vs) — oy vermez
+      const thr=rmax*0.45;                                   // satıra göre normalize eşik (parlak/koyu satır adil oy versin)
+      for(let x=1;x<cw-1;x++){ if(rowE[x]>=thr && rowE[x]>=rowE[x-1] && rowE[x]>=rowE[x+1]) vote[x]+=rowE[x]/rmax; }
+    }
+    const V=new Float64Array(cw); for(let x=1;x<cw-1;x++) V[x]=(vote[x-1]+2*vote[x]+vote[x+1])/4;  // hafif yumuşat (eğik/anti-alias seam toparla)
+    const lo=Math.round(cw*0.26), hi=Math.round(cw*0.74), win=Math.max(2,Math.round(cw*0.006));
+    let peaks=[];
+    for(let x=lo;x<=hi;x++){ let m=true; for(let k=-win;k<=win;k++){ if(k&&V[x+k]>V[x]){m=false;break;} } if(m&&V[x]>ch*0.12) peaks.push({x,v:V[x]}); }
+    peaks.sort((a,b)=>b.v-a.v); peaks=peaks.slice(0,10);
+    // iki seam çifti: SÜREKLİLİK yüksek + aralık makul sırt genişliği + merkeze simetri (bonus)
+    const minG=Math.round(cw*0.008), maxG=Math.round(cw*0.16), cen=cw/2;
+    let best=null;
+    for(let i=0;i<peaks.length;i++)for(let j=i+1;j<peaks.length;j++){
+      const a=Math.min(peaks[i].x,peaks[j].x), b=Math.max(peaks[i].x,peaks[j].x), gap=b-a;
+      if(gap<minG||gap>maxG) continue;
+      const sym=Math.max(0,1-Math.abs((a+b)/2-cen)/(cw*0.22));
+      const supp=Math.min(peaks[i].v,peaks[j].v);            // en ZAYIF seam'in sürekliliği (iki çizgi de gerçek olmalı)
+      const score=(peaks[i].v+peaks[j].v)*(0.55+0.45*sym);
+      if((!best||score>best.score) && supp>ch*0.20) best={a,b,score};  // her iki seam ≥%20 satırda sürekli çizgi
+    }
+    if(!best) return null;
+    const sc=SW/cw;
+    return { x:Math.round(best.a*sc), w:Math.round((best.b-best.a)*sc) };
+  }catch(_){ return null; }
+}
+function autoSplit(){
+  band={ y:Math.round(SH*0.018), h:Math.round(SH*0.964) };
+  const m0=Math.round(SW*0.012), det=detectSpine();
+  if(det && det.w>=Math.round(SW*0.006) && det.x>m0 && det.x+det.w<SW-m0){
+    cols.back ={x:m0, w:det.x-m0, on:cols.back.on};
+    cols.spine={x:det.x, w:det.w, on:cols.spine.on};
+    cols.front={x:det.x+det.w, w:SW-m0-(det.x+det.w), on:true};
+    return;
+  }
+  // FALLBACK (keskin geçiş bulunamadı): geometrik %4.2 merkez sırt
+  const spineW=Math.round(SW*0.042), mid=SW/2, half=Math.round((SW-spineW)/2-SW*0.012);
+  cols.back ={x:m0, w:half, on:cols.back.on};
+  cols.spine={x:Math.round(mid-spineW/2), w:spineW, on:cols.spine.on};
+  cols.front={x:Math.round(mid+spineW/2), w:half, on:true};
+}
+$('#autoBtn').onclick=()=>{autoSplit();drawRegions();rebuild();};
+function dispScale(){ return img.clientWidth/SW; }
+function drawRegions(){
+  const s=dispScale();
+  for(const k of ['back','spine','front']){ const el=selstage.querySelector(`.rgn.${k}`);
+    if(!cols[k].on){ el.classList.add('off'); continue; } el.classList.remove('off');
+    el.style.left=(cols[k].x*s)+'px';el.style.top=(band.y*s)+'px';el.style.width=(cols[k].w*s)+'px';el.style.height=(band.h*s)+'px'; }
+}
+const snap=(v,target,tol)=>Math.abs(v-target)<tol?target:v;
+function bindRegion(el){
+  const k=el.dataset.k;
+  const onDown=(e,mode)=>{ e.preventDefault();e.stopPropagation();
+    const s=dispScale(),sx=e.clientX,sy=e.clientY,x0=cols[k].x,w0=cols[k].w,by0=band.y,bh0=band.h;
+    const mv=ev=>{ const dx=(ev.clientX-sx)/s,dy=(ev.clientY-sy)/s;
+      if(mode==='move'){ cols[k].x=Math.max(0,Math.min(SW-w0,x0+dx)); band.y=snap(Math.max(0,Math.min(SH-bh0,by0+dy)),0,SH*0.015); }
+      else { cols[k].w=Math.max(8,Math.min(SW-cols[k].x,w0+dx)); band.h=snap(Math.max(20,Math.min(SH-band.y,bh0+dy)),SH-band.y,SH*0.015); }
+      drawRegions(); rebuild(); };
+    const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);};
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up); };
+  el.addEventListener('pointerdown',e=>{ if(e.target.classList.contains('h')||e.target.classList.contains('del'))return; onDown(e,'move'); });
+  el.querySelector('.h').addEventListener('pointerdown',e=>onDown(e,'resize'));
+  const del=el.querySelector('.del');
+  if(del) del.addEventListener('click',e=>{ e.stopPropagation(); cols[k].on=false; if(k==='back')pose='cover'; syncTools(); setChip(); drawRegions(); rebuild(); });
+}
+selstage.querySelectorAll('.rgn').forEach(bindRegion);
+window.addEventListener('resize',()=>{drawRegions();onResize();});
+function syncTools(){
+  const t=$('#rtools'); t.innerHTML='';
+  for(const k of ['spine','back']) if(!cols[k].on){
+    const b=document.createElement('button'); b.textContent=k==='spine'?'+ Sırt ekle':'+ Arka ekle';
+    b.onclick=()=>{ cols[k].on=true; if(k==='spine'&&cols.spine.w<8)cols.spine.w=Math.round(SW*0.04); syncTools();drawRegions();rebuild(); };
+    t.appendChild(b);
+  }
+  const fb=document.querySelector('[data-pose="flip"]'), sp=$('#spinBtn');
+  if(fb) fb.disabled=!cols.back.on; if(sp) sp.disabled=!cols.back.on;
+}
+
+/* ---------- 2) WEBGL MOTORU (Three.js) ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 2.5));      // 4K keskinlik
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+stage.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+camera.position.set(0,0,3.1);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xeef0f6, 1.30));   // güçlü eşit taban (gerçek renk, kararmaz)
+const key = new THREE.DirectionalLight(0xffffff, 0.40); key.position.set(-1.0,1.3,1.8); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.30); fill.position.set(1.6,0.2,0.9); scene.add(fill);
+const back = new THREE.DirectionalLight(0xffffff, 0.28); back.position.set(0.2,0.5,-1.3); scene.add(back); // away-side aydınlatır
+
+const loader = new THREE.TextureLoader();
+let tex = null;
+function loadTex(src){ loader.load(src, t=>{ if(tex)tex.dispose(); tex=t; t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; rebuild(); }); }
+function faceTex(reg, mirror){
+  if(!tex||!tex.image) return null;
+  const t=tex.clone(); t.colorSpace=THREE.SRGBColorSpace; t.anisotropy=8; t.needsUpdate=true;
+  const bx=reg.w*bleed, by=reg.h*bleed, w=reg.w-2*bx, h=reg.h-2*by, x=reg.x+bx, y=reg.y+by;
+  t.repeat.set((mirror?-1:1)*w/SW, h/SH);
+  t.offset.set((mirror? (x+w):x)/SW, 1-(y+h)/SH);
+  return t;
+}
+// sayfa bloğu = krem + çok ince ~2 ton koyu bej doğrusal çizgiler. Çizgiler derinlik (u=ön→arka) ekseninde tekrar eder → kenar yönünde (v) uzar → üstten YATAY, yandan DİKEY otomatik (sayfa yaprakları)
+const pageLineTex=(()=>{ const c=document.createElement('canvas'); c.width=64; c.height=2; const g=c.getContext('2d'); g.fillStyle='#e7ddc6'; g.fillRect(0,0,64,2); g.fillStyle='#cdbd97'; for(let x=0;x<64;x+=4){ g.fillRect(x,0,1,2); } return new THREE.CanvasTexture(c); })(); // 16 çizgi/tile; sıklık rebuild'de kalınlığa göre ayarlanır
+pageLineTex.wrapS=pageLineTex.wrapT=THREE.RepeatWrapping; pageLineTex.anisotropy=8; pageLineTex.minFilter=THREE.LinearFilter;
+const pageMat = new THREE.MeshBasicMaterial({ map:pageLineTex, color:0xffffff, side:THREE.DoubleSide }); // krem sayfa bloğu + ince sayfa çizgileri (ışıktan bağımsız, grileşmez)
+// CANLI IŞIK PARILTISI (v1.1): kapak yüzeyine normal-tabanlı specular sheen. MeshBasic renkleri KORUNUR, ÜSTÜNE additive ışık eklenir (grileşme yok). Idle-sway ile kapak hafif salınınca dünya-normali değişir → parıltı zeminde ışık gibi kayar (r3f-book-slider hissi)
+// TEK NOKTA IŞIK HAVUZU (kullanıcı 2026-07-01, r3f-book-slider esini): sabit dünya-noktası ışık → yüzeye vuran yuvarlak yoğun spot (diffuse × gaussian mesafe havuzu) + ince specular parıltı. Kapak salınınca havuz zeminde ışık gibi kayar
+const glossMat = new THREE.ShaderMaterial({
+  uniforms:{ uLightPos:{value:new THREE.Vector3(0.30,0.42,1.15)}, uViewPos:{value:new THREE.Vector3(0,0,3.1)}, uColor:{value:new THREE.Color(0xfff4e2)}, uSpread:{value:1.15}, uIntensity:{value:1.05}, uSheen:{value:0.14}, uTime:{value:0} },
+  vertexShader:`varying vec3 vWN; varying vec3 vWP;
+    void main(){ vWN=normalize(mat3(modelMatrix)*normal); vec4 wp=modelMatrix*vec4(position,1.0); vWP=wp.xyz; gl_Position=projectionMatrix*viewMatrix*wp; }`,
+  fragmentShader:`uniform vec3 uLightPos,uViewPos,uColor; uniform float uSpread,uIntensity,uSheen; varying vec3 vWN; varying vec3 vWP;
+    void main(){ vec3 N=normalize(vWN);
+      vec3 toL=uLightPos-vWP; float d=length(toL); vec3 L=toL/max(d,0.001);
+      float diff=max(dot(N,L),0.0);
+      float pool=exp(-d*d*uSpread);                 // yuvarlak homojen havuz: ışığa yakın bölge yoğun, gaussian yumuşak düşüş
+      // MAT yüzey: keskin specular (pinpoint) YOK — o karıncalanma/aliasing kaynağıydı. Yerine çok GENİŞ düşük-frekanslı sheen (pow 2.5) → homojen, shimmer yapmaz
+      vec3 V=normalize(uViewPos-vWP); vec3 H=normalize(L+V);
+      float sheen=pow(max(dot(N,H),0.0),2.5)*uSheen;
+      float glow=(diff*pool*1.15 + sheen)*uIntensity;
+      gl_FragColor=vec4(uColor, glow); }`,
+  // polygonOffset: gloss overlay kapakla EŞ-DÜZLEM (aynı geometri) → z-fighting = karıncalanma. Kameraya doğru minik kaydır → çakışma biter, grain gider (kullanıcı 2026-07-01 yüzeyden şüphelendi, doğru teşhis)
+  transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.FrontSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-1
+});
+function addGloss(src){ const gm=new THREE.Mesh(src.geometry, glossMat); gm.rotation.copy(src.rotation); gm.renderOrder=4; bookGroup.add(gm); } // kapak geometrisini paylaşır, additive parıltı üstte
+// yumuşak drop/zemin gölgesi (kitapla DÖNMEZ — sahneye sabit)
+const shadowTex=(()=>{ const c=document.createElement('canvas'); c.width=c.height=128; const g=c.getContext('2d'); const rg=g.createRadialGradient(64,64,4,64,64,62); rg.addColorStop(0,'rgba(22,26,44,0.30)'); rg.addColorStop(0.6,'rgba(22,26,44,0.13)'); rg.addColorStop(1,'rgba(0,0,0,0)'); g.fillStyle=rg; g.fillRect(0,0,128,128); return new THREE.CanvasTexture(c); })();
+const shadowMesh=new THREE.Mesh(new THREE.PlaneGeometry(1.9,0.9), new THREE.MeshBasicMaterial({map:shadowTex, transparent:true, depthWrite:false}));
+shadowMesh.position.set(0.05,-0.6,-0.25); scene.add(shadowMesh);
+let bookGroup=null;
+
+// yüzey fonksiyonları (kullanıcı onaylı): bow(u) + köşe-curl, sırt yoksa zımba
+function surfaces(){
+  const fr=rect('front'), H=1.0, W=H*(fr.w/fr.h);
+  const D=Math.max(0.010, (cols.spine.on? cols.spine.w/fr.h : 0.010)*thMul)*H;
+  const bulge=curve*H*0.06, cAmt=paperCurl*H*0.15;
+  // bow ÇEVREDE SIFIR: (1-u²)(1-v²) → 4 kenarda 0 → yan/üst/alt siluet temiz dikdörtgen (banana yok), ön yüzde hafif kubbe
+  const bow=(u,v)=> bulge*(1-u*u)*(1-v*v);
+  const fEdge=u=>{ const e=Math.max(0,(u-0.25)/0.75); return e*e; };   // köşe-curl fore-edge'e yakın (default 0)
+  const Z=(u,v)=> bow(u,v)+cAmt*fEdge(u)*Math.pow(v,4);
+  return {H,W,D,bow,Z};
+}
+function plane(W,H,zFn,texMap,backSide){
+  const sx=96, sy=Math.max(40,Math.round(96*H/W));
+  const g=new THREE.PlaneGeometry(W,H,sx,sy), p=g.attributes.position;
+  for(let i=0;i<p.count;i++){ const x=p.getX(i),y=p.getY(i); p.setZ(i, zFn(x/(W/2), y/(H/2))); }
+  g.computeVertexNormals();
+  // vertex-renk: kavise göre HAFİF gölge (normal.z) — renkler tam canlı, ışıktan bağımsız, sol görselle eşleşir
+  const n=g.attributes.normal, col=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){ const s=0.80+0.20*Math.max(0,Math.abs(n.getZ(i))); col[i*3]=col[i*3+1]=col[i*3+2]=s; }
+  g.setAttribute('color', new THREE.BufferAttribute(col,3));
+  const m=new THREE.MeshBasicMaterial({ map:texMap, vertexColors:true, side:backSide?THREE.BackSide:THREE.FrontSide });
+  return new THREE.Mesh(g,m);
+}
+// Tek kenar duvarı (ön yüzey → arka yüzey). UV her zaman: u=derinlik(0 ön→1 arka), v=kenar boyunca → hem sırt texture hem sayfa-çizgisi (derinlikte tekrar) için ortak
+function sideGeo(edge, zF, zB, W, H){
+  const verts=[], uvs=[], idx=[];
+  edge.forEach(([u,v])=>{ const x=u*W/2, y=v*H/2; const vy=(v+1)/2; verts.push(x,y,zF(u,v)); uvs.push(0,vy); verts.push(x,y,zB(u,v)); uvs.push(1,vy); });
+  for(let n=0;n<edge.length-1;n++){ const a=2*n,b=2*n+1,c=2*(n+1),d=2*(n+1)+1; idx.push(a,c,b, b,c,d); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs,2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+// İki polyline arası quad şerit (overhang/duvar parçaları). A,B: [x,y,z] dizileri, eşit uzunluk.
+function strip(A,B){
+  const verts=[], idx=[];
+  for(let i=0;i<A.length;i++){ verts.push(A[i][0],A[i][1],A[i][2], B[i][0],B[i][1],B[i][2]); }
+  for(let n=0;n<A.length-1;n++){ const a=2*n,b=2*n+1,c=2*(n+1),d=2*(n+1)+1; idx.push(a,c,b, b,c,d); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(verts,3));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function rebuild(){
+  if(bookGroup){ scene.remove(bookGroup); bookGroup.traverse(o=>{ o.geometry&&o.geometry.dispose(); if(o.material&&o.material!==pageMat&&o.material!==glossMat&&o.material.dispose) o.material.dispose(); }); } // paylaşılan pageMat/glossMat dispose edilmez (her rebuild'de recompile israfı)
+  bookGroup=new THREE.Group();
+  const {H,W,D,bow,Z}=surfaces();
+  // sayfa çizgisi yoğunluğu = kalınlığa bağlı (kalın kitap → daha çok yaprak). tile=16 çizgi; repeat×16 = toplam çizgi. ~4.8 çizgi/mm → 17mm≈80, çok ince gerçek-kitap hissi
+  pageLineTex.repeat.set(Math.max(2, Math.round((D/W*195)*0.3)), 1);
+  const zF=(u,v)=>D/2+Z(u,v);       // ön kapak (hafif bow, çevrede 0)
+  // arka kapak = DÜZ panel (KİLİTLİ 2026-07-01): eski rounded-cap fillet, arka-kapak görselini sırt köşesine sarıyordu → sırttan bakınca "arka kapak sızması" (kullanıcı yakaladı). Çözüm: arka kapak tam düz, köşeler duvarlarla (krem blok) KARE kapanır. Duvarlar sideGeo ile zB'yi paylaşır → magnet, gap 0
+  const zB=(u,v)=>-D/2-backDist*H;
+  // ÖN + ARKA kapak — SQUAB AYARA BAĞLI (kullanıcı 2026-06-30): squab=0 → flush (W×H, taşma yok, default); squab>0 → her iki kapak simetrik taşar (OV=1+squab*0.06, max ~%3/kenar). Çevrede duvar-kenarıyla eş düzlem → gap yok
+  const OV=1+squab*0.06;
+  const fMesh=plane(W*OV,H*OV,zF, faceTex(rect('front'),false), false); bookGroup.add(fMesh); addGloss(fMesh);
+  // ⚠️ zBgeo=-zB (KİLİTLİ 2026-07-01): rotation.y=π z'yi ters çevirir → geometriyi +z'de kurmalıyız ki DÜNYADA -D/2'ye (gerçek arka, duvarların arka kenarıyla flush) otursun. Önceki zB (negatif) π sonrası +D/2'ye = ön kapağa yapışıyordu (kullanıcı yakaladı). Texture x/y aynı → yön bozulmaz, sadece z konumu düzelir
+  if(cols.back.on){ const zBgeo=(u,v)=>-zB(u,v); const b=plane(W*OV,H*OV,zBgeo, faceTex(rect('back'),false), false); b.rotation.y=Math.PI; bookGroup.add(b); addGloss(b); }
+  // 4 DUVAR — TEMİZ KUTU (tam boy, köşeler hep kapalı). sol=SIRT, üst/sağ/alt=sayfa bloğu (krem)
+  // duvar bölünmesi = kapak düzlemiyle BİREBİR (plane() ile aynı sx/sy) → paylaşılan vertex, T-junction YOK → sırt/kenar boşlukları biter (watertight)
+  const sx=96, sy=Math.max(40,Math.round(96*H/W));
+  const top=[],right=[],bottom=[],left=[];
+  for(let i=0;i<=sx;i++){ const t=i/sx; top.push([-1+2*t,1]); bottom.push([1-2*t,-1]); }       // üst/alt: u boyunca sx segment (kapağın u-kenarıyla aynı)
+  for(let i=0;i<=sy;i++){ const t=i/sy; right.push([1,1-2*t]); left.push([-1,-1+2*t]); }        // sağ(fore-edge)/sol(sırt): v boyunca sy segment (kapağın v-kenarıyla aynı)
+  bookGroup.add(new THREE.Mesh(sideGeo(top,zF,zB,W,H), pageMat));
+  bookGroup.add(new THREE.Mesh(sideGeo(right,zF,zB,W,H), pageMat));
+  bookGroup.add(new THREE.Mesh(sideGeo(bottom,zF,zB,W,H), pageMat));
+  // sırt: mirror=true → orijinal görselle aynı yönde okunur (mirror=false yatayda aynalıyordu, kullanıcı yakaladı 2026-07-01)
+  const spTex=cols.spine.on? faceTex(rect('spine'),true):null;
+  const leftMat=spTex? new THREE.MeshBasicMaterial({map:spTex,color:0xf2f2f2,side:THREE.DoubleSide}):pageMat;
+  bookGroup.add(new THREE.Mesh(sideGeo(left,zF,zB,W,H), leftMat));
+  scene.add(bookGroup);
+  updateView();
+}
+function updateView(){
+  if(!bookGroup) return;
+  let y=ry, x=rx;
+  if(pose==='flip'&&cols.back.on){ y=180+ry; x=rx; } else if(pose==='flat'){ y=0; x=0; }
+  bookGroup.rotation.set(x*Math.PI/180, y*Math.PI/180, 0);
+  camera.position.z = 3.1/zoom;
+  $('#cfg').textContent=JSON.stringify({band,cols,thicknessMul:thMul,bleed:+bleed.toFixed(3),curve:+curve.toFixed(2),paperCurl:+paperCurl.toFixed(2),ry:Math.round(ry),rx,zoom:+zoom.toFixed(2),padding,margin,bgTransparent:bgT});
+  const {D,W}=surfaces(); $('#vTh').textContent='×'+thMul.toFixed(1)+'  ('+(D/W*195).toFixed(0)+'mm)';
+}
+function applyFrame(){ stage.style.padding=padding+'px'; stage.style.margin=margin+'px'; stage.classList.toggle('tp',bgT); onResize(); }
+function onResize(){
+  const r=stage.getBoundingClientRect(), w=Math.max(1,r.width-padding*2), h=Math.max(1,r.height-padding*2);
+  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+let raf=0;
+function animate(){ raf=requestAnimationFrame(animate);
+  const t=performance.now()*0.001;
+  if(spinning){ ry+=0.7; const rv=((ry+540)%360)-180; $('#ry').value=rv; $('#vRy').textContent=Math.round(rv)+'°'; }
+  if(bookGroup){
+    let y=ry, x=rx;
+    if(pose==='flip'&&cols.back.on){ y=180+ry; } else if(pose==='flat'){ y=0; x=0; }
+    // idle-sway: etkileşimde (drag/spin) kapalı, boştayken kapak hafif salınır → gloss parıltısı kayar = canlılık
+    const live=(drag||spinning)?0:1;
+    const swayY=live*2.0*Math.sin(t*0.55*swaySpeed), swayX=live*1.2*Math.sin(t*0.42*swaySpeed+1.1);
+    bookGroup.rotation.set((x+swayX)*Math.PI/180, (y+swayY)*Math.PI/180, rz*Math.PI/180);
+    glossMat.uniforms.uTime.value=t; glossMat.uniforms.uViewPos.value.set(0,0,camera.position.z);
+  }
+  renderer.render(scene,camera); }
+
+/* ---------- 3) KONTROLLER ---------- */
+$('#ry').oninput=e=>{ry=+e.target.value;$('#vRy').textContent=ry+'°';if(pose==='flat')pose='cover';setChip();updateView();};
+$('#rx').oninput=e=>{rx=+e.target.value;$('#vRx').textContent=rx+'°';updateView();};
+$('#rz').oninput=e=>{rz=+e.target.value;$('#vRz').textContent=rz+'°';updateView();}; // yana devir (roll, Z)
+$('#th').oninput=e=>{thMul=+e.target.value/100;rebuild();};
+$('#bl').oninput=e=>{bleed=+e.target.value/1000;$('#vBl').textContent=(bleed*100).toFixed(1)+'%';rebuild();};
+$('#cv').oninput=e=>{curve=+e.target.value/100;const v=+e.target.value;$('#vCv').textContent=(v<0?'içbükey ':v>0?'dışbükey ':'düz ')+Math.abs(v)+'%';rebuild();};
+$('#cu').oninput=e=>{paperCurl=+e.target.value/100;$('#vCu').textContent=e.target.value+'%';rebuild();};
+$('#bd').oninput=e=>{backDist=+e.target.value/400;$('#vBd').textContent=e.target.value+'%';rebuild();};
+$('#sq').oninput=e=>{squab=+e.target.value/100;$('#vSq').textContent=e.target.value+'%';rebuild();};
+$('#zm').oninput=e=>{zoom=+e.target.value/100;$('#vZm').textContent='×'+zoom.toFixed(1);updateView();};
+$('#mv').oninput=e=>{swaySpeed=+e.target.value/100;$('#vMv').textContent=swaySpeed===0?'durdu':'×'+swaySpeed.toFixed(1);}; // kapak idle-sway hızı (0=durur)
+$('#li').oninput=e=>{glossMat.uniforms.uIntensity.value=+e.target.value/100;$('#vLi').textContent='×'+(+e.target.value/100).toFixed(2);}; // ışık şiddeti
+$('#ls').oninput=e=>{glossMat.uniforms.uSpread.value=+e.target.value/100;$('#vLs').textContent=(+e.target.value/100).toFixed(2);}; // havuz yayılımı (düşük=geniş/homojen, yüksek=dar)
+$('#lg').oninput=e=>{glossMat.uniforms.uSheen.value=+e.target.value/100;$('#vLg').textContent=(+e.target.value/100).toFixed(2);}; // mat↔parlak (0=tam mat, keskin parıltı YOK)
+$('#ld').oninput=e=>{glossMat.uniforms.uLightPos.value.z=+e.target.value/100;$('#vLd').textContent=(+e.target.value/100).toFixed(2);}; // ışık kaynağı uzaklığı (yakın=daha yoğun/dar spot)
+$('#lx').oninput=e=>{glossMat.uniforms.uLightPos.value.x=+e.target.value/100;$('#vLx').textContent=(+e.target.value/100).toFixed(2);}; // spot yatay konum
+$('#ly').oninput=e=>{glossMat.uniforms.uLightPos.value.y=+e.target.value/100;$('#vLy').textContent=(+e.target.value/100).toFixed(2);}; // spot dikey konum
+$('#lc').oninput=e=>{glossMat.uniforms.uColor.value.set(e.target.value);}; // serbest ışık rengi
+$('#lcW').onclick=()=>{glossMat.uniforms.uColor.value.set('#ffffff');$('#lc').value='#ffffff';};   // beyaz
+$('#lcY').onclick=()=>{glossMat.uniforms.uColor.value.set('#ffd766');$('#lc').value='#ffd766';};   // sarı
+$('#lcWarm').onclick=()=>{glossMat.uniforms.uColor.value.set('#fff4e2');$('#lc').value='#fff4e2';}; // sıcak beyaz (varsayılan)
+$('#th').addEventListener('input',()=>$('#vTh'));
+$('#pd').oninput=e=>{padding=+e.target.value;$('#vPd').textContent=padding+'px';applyFrame();};
+$('#mg').oninput=e=>{margin=+e.target.value;$('#vMg').textContent=margin+'px';applyFrame();};
+$('#bgt').onchange=e=>{bgT=e.target.checked;applyFrame();};
+function setChip(){document.querySelectorAll('[data-pose]').forEach(c=>c.classList.toggle('on',c.dataset.pose===pose));}
+document.querySelectorAll('[data-pose]').forEach(c=>c.onclick=()=>{if(c.disabled)return;stopSpin();pose=c.dataset.pose;if(pose!=='flat'){ry=0;$('#ry').value=0;$('#vRy').textContent='0°';}setChip();updateView();});
+// sürükle: yatay=döndür (Y, 360° serbest), dikey=eğ (X pitch); zoom SADECE wheel (yeni mesaj madde 2: tüm eksende döndürme)
+let drag=false,dsx=0,dsy=0,dRy=0,dRx=0,dRz=0;
+stage.addEventListener('pointerdown',e=>{drag=true;dsx=e.clientX;dsy=e.clientY;dRy=ry;dRx=rx;dRz=rz;stopSpin();try{stage.setPointerCapture(e.pointerId)}catch(_){}});
+stage.addEventListener('pointermove',e=>{ if(!drag)return;
+  if(e.shiftKey){ // Shift+sürükle = YATIR (yana devir, Z roll) — yatay hareket roll'u sürer
+    let z=dRz+(e.clientX-dsx)*0.4; z=((z+180)%360+360)%360-180; rz=z;
+    $('#rz').value=rz; $('#vRz').textContent=Math.round(rz)+'°'; updateView(); return;
+  }
+  // yatay = Y döndür (clamp yok, ±180 sarmalı → arka yüze geç); dikey = X eğ (pitch, ±88 clamp)
+  let r=dRy+(e.clientX-dsx)*0.4; r=((r+180)%360+360)%360-180; ry=r;
+  rx=Math.max(-88,Math.min(88, dRx+(e.clientY-dsy)*0.4));
+  if(pose==='flip'||pose==='flat')pose='cover';
+  $('#ry').value=ry; $('#vRy').textContent=Math.round(ry)+'°';
+  $('#rx').value=rx; $('#vRx').textContent=Math.round(rx)+'°';
+  setChip();updateView(); });
+stage.addEventListener('pointerup',()=>drag=false);
+stage.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(0.4,Math.min(2.6,zoom-e.deltaY*0.0012));$('#zm').value=zoom*100;$('#vZm').textContent='×'+zoom.toFixed(1);updateView();},{passive:false});
+function stopSpin(){ if(spinning){ spinning=false; $('#spinBtn').classList.remove('on'); } }
+$('#spinBtn').onclick=()=>{ if($('#spinBtn').disabled)return; spinning=!spinning; $('#spinBtn').classList.toggle('on',spinning); };
+
+$('#file').onchange=async e=>{
+  const file=e.target.files[0]; if(!file) return;
+  if(file.type==='application/pdf'){
+    const pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+    const page=await pdf.getPage(1), vp=page.getViewport({scale:2});
+    const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;
+    await page.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    img.src=c.toDataURL('image/png');
+  } else img.src=URL.createObjectURL(file);
+};
+
+new ResizeObserver(onResize).observe(stage);
+syncTools(); drawRegions(); onResize(); loadTex(img.src); animate();
+</script>
+</body>
+</html>
